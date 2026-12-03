@@ -101,7 +101,12 @@ ByteBuffer asByteBuffer(dynamic data) {
 /// Decodes a date from the provided value.
 ///
 /// Uses IUtil to do the actual decoding.
-DateTime decodeDate(int date, IUtil util, Pointer<Uint8> buffer) {
+DateTime decodeDate(
+  int date,
+  IUtil util,
+  Pointer<Uint8> buffer, {
+  bool inUTC = false,
+}) {
   Pointer<UnsignedInt> parts = buffer.cast();
   final s = sizeOf<UnsignedInt>();
   util.decodeDate(
@@ -110,13 +115,20 @@ DateTime decodeDate(int date, IUtil util, Pointer<Uint8> buffer) {
     Pointer<UnsignedInt>.fromAddress(parts.address + s),
     Pointer<UnsignedInt>.fromAddress(parts.address + 2 * s),
   );
-  return DateTime(parts[0], parts[1], parts[2]);
+  return inUTC
+      ? DateTime.utc(parts[0], parts[1], parts[2])
+      : DateTime(parts[0], parts[1], parts[2]);
 }
 
 /// Decodes time from the provided value.
 ///
 /// Uses IUtil to do the actual decoding.
-DateTime decodeTime(int time, IUtil util, Pointer<Uint8> buffer) {
+DateTime decodeTime(
+  int time,
+  IUtil util,
+  Pointer<Uint8> buffer, {
+  bool inUTC = false,
+}) {
   Pointer<UnsignedInt> parts = buffer.cast();
   final s = sizeOf<UnsignedInt>();
   util.decodeTime(
@@ -126,16 +138,27 @@ DateTime decodeTime(int time, IUtil util, Pointer<Uint8> buffer) {
     Pointer<UnsignedInt>.fromAddress(parts.address + 2 * s),
     Pointer<UnsignedInt>.fromAddress(parts.address + 3 * s),
   );
-  return DateTime(
-    1,
-    1,
-    1,
-    parts[0],
-    parts[1],
-    parts[2],
-    parts[3] ~/ 10,
-    (parts[3] % 10) * 100,
-  );
+  return inUTC
+      ? DateTime.utc(
+          1,
+          1,
+          1,
+          parts[0],
+          parts[1],
+          parts[2],
+          parts[3] ~/ 10,
+          (parts[3] % 10) * 100,
+        )
+      : DateTime(
+          1,
+          1,
+          1,
+          parts[0],
+          parts[1],
+          parts[2],
+          parts[3] ~/ 10,
+          (parts[3] % 10) * 100,
+        );
 }
 
 /// Decodes date and time, based on the provided native structure.
@@ -145,8 +168,11 @@ DateTime decodeTimestamp(
   Pointer<Uint8> buffer, {
   bool inUTC = false,
 }) {
-  final d = decodeDate(ts.ref.date, util, buffer);
-  final t = decodeTime(ts.ref.time, util, buffer);
+  // decode date and time as UTC, because it's faster and the final DateTime
+  // object will be composed of the individual parts anyway (in UTC or local,
+  // depending on the inUTC parameter)
+  final d = decodeDate(ts.ref.date, util, buffer, inUTC: true);
+  final t = decodeTime(ts.ref.time, util, buffer, inUTC: true);
   if (inUTC) {
     return DateTime.utc(
       d.year,
@@ -290,8 +316,9 @@ DateTime getTimeTZ(
   Pointer<Uint8> msg,
   int offset,
   IUtil util,
-  Pointer<Uint8> buffer,
-) {
+  Pointer<Uint8> buffer, {
+  bool inUTC = false,
+}) {
   Pointer<UnsignedInt> ts = buffer.cast();
   util.decodeTimeTz(
     status,
@@ -303,16 +330,27 @@ DateTime getTimeTZ(
     0,
     nullptr,
   );
-  return DateTime(
-    1, // year
-    1, // month
-    1, // day
-    ts[0], // hour
-    ts[1], // minute
-    ts[2], // second
-    ts[3] ~/ 10, // millisecond
-    (ts[3] % 10) * 100, // microsecond
-  );
+  return inUTC
+      ? DateTime.utc(
+          1, // year
+          1, // month
+          1, // day
+          ts[0], // hour
+          ts[1], // minute
+          ts[2], // second
+          ts[3] ~/ 10, // millisecond
+          (ts[3] % 10) * 100, // microsecond
+        )
+      : DateTime(
+          1, // year
+          1, // month
+          1, // day
+          ts[0], // hour
+          ts[1], // minute
+          ts[2], // second
+          ts[3] ~/ 10, // millisecond
+          (ts[3] % 10) * 100, // microsecond
+        );
 }
 
 /// Gets time with time zone from the message.
@@ -541,11 +579,21 @@ dynamic getRowValue(
 
     case FbConsts.SQL_TYPE_TIME:
     case const (FbConsts.SQL_TYPE_TIME + 1):
-      return decodeTime(msg.readUint32(offset), util, buffer);
+      return decodeTime(
+        msg.readUint32(offset),
+        util,
+        buffer,
+        inUTC: db.utcTimestamps,
+      );
 
     case FbConsts.SQL_TYPE_DATE:
     case const (FbConsts.SQL_TYPE_DATE + 1):
-      return decodeDate(msg.readInt32(offset), util, buffer);
+      return decodeDate(
+        msg.readInt32(offset),
+        util,
+        buffer,
+        inUTC: db.utcTimestamps,
+      );
 
     case FbConsts.SQL_INT64:
     case const (FbConsts.SQL_INT64 + 1):

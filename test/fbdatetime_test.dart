@@ -376,5 +376,61 @@ void main() {
         }
       }, options: FbOptions(utcTimestamps: false));
     });
+
+    test("with DATE / TIME as UTC", () async {
+      await withNewDbForDT((db) async {
+        final dl = DateTime(2026, 11, 23, 0, 0, 0);
+        final tl = DateTime(1, 1, 1, 16, 0, 0);
+        final du = DateTime.utc(2026, 11, 23, 0, 0, 0);
+        final tu = DateTime.utc(1, 1, 1, 16, 0, 0);
+
+        await db.execute(
+          sql: "insert into T1(PK, D, T) values (?, ?, ?)",
+          parameters: [1, dl, tl],
+        );
+
+        final r = await db.selectOne(
+          sql: "select * from T1 where PK=?",
+          parameters: [1],
+        );
+        expect(r, isNotNull);
+        if (r != null) {
+          final ddb = r['D'];
+          final tdb = r['T'];
+          expect(ddb, equals(du));
+          expect(tdb, equals(tu));
+          expect(ddb == dl, isFalse);
+          expect(tdb == tl, isFalse);
+        }
+      }, options: FbOptions(utcTimestamps: true));
+    });
+
+    test("with DATE / TIME as local", () async {
+      await withNewDbForDT((db) async {
+        final dl = DateTime(2026, 11, 23, 0, 0, 0);
+        final tl = DateTime(1, 1, 1, 16, 0, 0);
+        final du = DateTime.utc(2026, 11, 23, 0, 0, 0);
+        final tu = DateTime.utc(1, 1, 1, 16, 0, 0);
+
+        await db.execute(
+          sql: "insert into T1(PK, D, T) values (?, ?, ?)",
+          parameters: [1, dl, tl],
+        );
+
+        final r = await db.selectOne(
+          sql: "select * from T1 where PK=?",
+          parameters: [1],
+        );
+        expect(r, isNotNull);
+        if (r != null) {
+          final ddb = r['D'];
+          final tdb = r['T'];
+          expect(ddb, equals(dl));
+          expect(tdb, equals(tl));
+          expect(ddb == du, isFalse);
+          expect(tdb == tu, isFalse);
+        }
+      }, options: FbOptions(utcTimestamps: false));
+    });
   });
 }

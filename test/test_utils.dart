@@ -205,6 +205,7 @@ Future<void> withNewDbForBatch(
   }, options: options); // withNewEmptyDb
 }
 
+/// Prepare an empty database for TIMESTAMP tests.
 Future<void> withNewDbForTS(
   Future<void> Function(FbDb) testFunc, {
   FbOptions? options,
@@ -215,6 +216,24 @@ Future<void> withNewDbForTS(
           "create table T1( "
           "   PK integer not null primary key, "
           "   TS timestamp "
+          ")",
+    );
+    await testFunc(db);
+  }, options: options); // withNewEmptyDb
+}
+
+/// Prepare an empty database for DATE / TIME tests
+Future<void> withNewDbForDT(
+  Future<void> Function(FbDb) testFunc, {
+  FbOptions? options,
+}) async {
+  await withNewEmptyDb((db) async {
+    await db.execute(
+      sql:
+          "create table T1( "
+          "   PK integer not null primary key, "
+          "   D date, "
+          "   T time "
           ")",
     );
     await testFunc(db);
